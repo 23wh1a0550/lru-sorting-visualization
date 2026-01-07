@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LRU & Sorting Visualization</title>
+
+<style>
+/* ---------- GLOBAL ---------- */
+body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, #6366f1, #a5b4fc);
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.hidden { display: none; }
+
+.container {
+    width: 520px;
+    background: white;
+    border-radius: 18px;
+    padding: 30px;
+    text-align: center;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    animation: fadeIn 0.6s ease;
+}
+
+h1 { color: #1e3a8a; }
+h2 { color: #4338ca; }
+
+button {
+    padding: 12px 24px;
+    margin: 8px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    background: #4f46e5;
+    color: white;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+}
+
+button:hover {
+    background: #4338ca;
+    transform: scale(1.05);
+}
+
+input {
+    width: 80%;
+    padding: 10px;
+    margin: 6px;
+    border-radius: 6px;
+    border: 1px solid #c7d2fe;
+}
+
+/* ---------- HOME ---------- */
+.card {
+    padding: 20px;
+    margin: 15px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ecfeff, #e0e7ff);
+    cursor: pointer;
+    transition: transform 0.3s;
+}
+
+.card:hover {
+    transform: translateY(-6px);
+}
+
+/* ---------- LRU ---------- */
+#cacheView {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.cacheBlock {
+    width: 80px;
+    height: 50px;
+    margin: 8px;
+    background: #22c55e;
+    color: white;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    animation: pop 0.3s ease;
+}
+
+/* ---------- SORTING ---------- */
+#bars {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    height: 260px;
+    margin-top: 25px;
+    margin-bottom: 20px;
+}
+
+.bar {
+    width: 45px;
+    margin: 6px;
+    background: #6366f1;
+    color: white;
+    border-radius: 10px 10px 0 0;
+    transition: all 0.4s ease;
+    font-weight: bold;
+}
+
+.bar.active {
+    background: #f97316;
+}
+
+#resultBox {
+    margin-top: 15px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #eef2ff;
+    color: #1e3a8a;
+    font-weight: bold;
+}
+
+/* ---------- ANIMATIONS ---------- */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pop {
+    from { transform: scale(0.7); }
+    to { transform: scale(1); }
+}
+</style>
+</head>
+
+<body>
+
+<!-- HOME -->
+<div class="container" id="home">
+    <h1>LRU & Sorting Visualization</h1>
+    <h2>Choose One</h2>
+
+    <div class="card" onclick="openLRU()">♻️ LRU Cache</div>
+    <div class="card" onclick="openSort()">🔢 Sorting Algorithms</div>
+</div>
+
+<!-- LRU PAGE -->
+<div class="container hidden" id="lru">
+    <h1>LRU Cache Visualization</h1>
+
+    <input id="capacityInput" type="number" placeholder="Cache Capacity">
+    <button onclick="setCapacity()">Set Capacity</button>
+
+    <input id="keyInput" placeholder="Key">
+    <input id="valueInput" placeholder="Value">
+
+    <button onclick="put()">PUT</button>
+    <button onclick="getValue()">GET</button>
+
+    <div id="cacheView"></div>
+
+    <button onclick="goHome()">Back</button>
+</div>
+
+<!-- SORTING PAGE -->
+<div class="container hidden" id="sort">
+    <h1>Sorting Visualization</h1>
+
+    <input id="arrayInput" placeholder="e.g. 5,3,8,1">
+
+    <button onclick="bubbleSort()">Bubble Sort</button>
+    <button onclick="quickSortUI()">Quick Sort</button>
+    <button onclick="mergeSortUI()">Merge Sort</button>
+    <button onclick="heapSortUI()">Heap Sort</button>
+
+    <div id="bars"></div>
+    <div id="resultBox">Result: —</div>
+
+    <button onclick="goHome()">Back</button>
+</div>
+
+<script>
+/* ---------- NAVIGATION ---------- */
+const home = document.getElementById("home");
+const lru = document.getElementById("lru");
+const sort = document.getElementById("sort");
+
+function openLRU() {
+    home.classList.add("hidden");
+    lru.classList.remove("hidden");
+}
+
+function openSort() {
+    home.classList.add("hidden");
+    sort.classList.remove("hidden");
+}
+
+function goHome() {
+    lru.classList.add("hidden");
+    sort.classList.add("hidden");
+    home.classList.remove("hidden");
+}
+
+/* ---------- LRU CACHE ---------- */
+let capacity = 0;
+let cache = new Map();
+
+function setCapacity() {
+    let cap = parseInt(document.getElementById("capacityInput").value);
+    if (isNaN(cap) || cap <= 0) {
+        alert("Capacity must be greater than 0");
+        return;
+    }
+    capacity = cap;
+    cache.clear();
+    renderCache();
+}
+
+function put() {
+    if (capacity === 0) {
+        alert("Please set capacity first");
+        return;
+    }
+
+    let k = keyInput.value;
+    let v = valueInput.value;
+
+    if (k === "" || v === "") {
+        alert("Key and Value required");
+        return;
+    }
+
+    if (cache.has(k)) {
+        cache.delete(k);
+    } else if (cache.size >= capacity) {
+        cache.delete(cache.keys().next().value);
+    }
+
+    cache.set(k, v);
+    renderCache();
+}
+
+function getValue() {
+    if (cache.size === 0) {
+        alert("Cache is empty");
+        return;
+    }
+
+    let k = keyInput.value;
+    if (!cache.has(k)) {
+        alert("Key not found");
+        return;
+    }
+
+    let v = cache.get(k);
+    cache.delete(k);
+    cache.set(k, v);
+    renderCache();
+}
+
+function renderCache() {
+    cacheView.innerHTML = "";
+    for (let [k, v] of cache) {
+        let block = document.createElement("div");
+        block.className = "cacheBlock";
+        block.innerText = `${k}:${v}`;
+        cacheView.appendChild(block);
+    }
+}
+
+/* ---------- SORTING HELPERS ---------- */
+function getArray() {
+    return arrayInput.value.split(",").map(Number).filter(n => !isNaN(n));
+}
+
+function renderBars(arr, active = []) {
+    bars.innerHTML = "";
+    arr.forEach((v, i) => {
+        let b = document.createElement("div");
+        b.className = "bar";
+        b.style.height = v * 6 + "px";
+        b.innerText = v;
+        if (active.includes(i)) b.classList.add("active");
+        bars.appendChild(b);
+    });
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- BUBBLE SORT ---------- */
+async function bubbleSort() {
+    let arr = getArray();
+    renderBars(arr);
+    for (let i = 0; i < arr.length; i++) {
+        for (let j = 0; j < arr.length - i - 1; j++) {
+            renderBars(arr, [j, j + 1]);
+            await sleep(400);
+            if (arr[j] > arr[j + 1]) {
+                [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+                renderBars(arr, [j, j + 1]);
+                await sleep(400);
+            }
+        }
+    }
+    resultBox.innerText = "Result: " + arr.join(", ");
+}
+
+/* ---------- QUICK SORT ---------- */
+async function quickSortUI() {
+    let arr = getArray();
+    await quickSort(arr, 0, arr.length - 1);
+    renderBars(arr);
+    resultBox.innerText = "Result: " + arr.join(", ");
+}
+
+async function quickSort(arr, l, h) {
+    if (l < h) {
+        let p = await partition(arr, l, h);
+        await quickSort(arr, l, p - 1);
+        await quickSort(arr, p + 1, h);
+    }
+}
+
+async function partition(arr, l, h) {
+    let pivot = arr[h], i = l - 1;
+    for (let j = l; j < h; j++) {
+        renderBars(arr, [j, h]);
+        await sleep(400);
+        if (arr[j] < pivot) {
+            i++;
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+    }
+    [arr[i + 1], arr[h]] = [arr[h], arr[i + 1]];
+    return i + 1;
+}
+
+/* ---------- MERGE SORT ---------- */
+async function mergeSortUI() {
+    let arr = getArray();
+    await mergeSort(arr, 0, arr.length - 1);
+    renderBars(arr);
+    resultBox.innerText = "Result: " + arr.join(", ");
+}
+
+async function mergeSort(arr, l, r) {
+    if (l >= r) return;
+    let m = Math.floor((l + r) / 2);
+    await mergeSort(arr, l, m);
+    await mergeSort(arr, m + 1, r);
+    await merge(arr, l, m, r);
+}
+
+async function merge(arr, l, m, r) {
+    let temp = [];
+    let i = l, j = m + 1;
+    while (i <= m && j <= r)
+        temp.push(arr[i] <= arr[j] ? arr[i++] : arr[j++]);
+    while (i <= m) temp.push(arr[i++]);
+    while (j <= r) temp.push(arr[j++]);
+    for (let k = 0; k < temp.length; k++) {
+        arr[l + k] = temp[k];
+        renderBars(arr, [l + k]);
+        await sleep(300);
+    }
+}
+
+/* ---------- HEAP SORT ---------- */
+async function heapSortUI() {
+    let arr = getArray();
+    let n = arr.length;
+
+    for (let i = Math.floor(n / 2) - 1; i >= 0; i--)
+        await heapify(arr, n, i);
+
+    for (let i = n - 1; i > 0; i--) {
+        [arr[0], arr[i]] = [arr[i], arr[0]];
+        await heapify(arr, i, 0);
+    }
+
+    renderBars(arr);
+    resultBox.innerText = "Result: " + arr.join(", ");
+}
+
+async function heapify(arr, n, i) {
+    let largest = i, l = 2 * i + 1, r = 2 * i + 2;
+
+    if (l < n && arr[l] > arr[largest]) largest = l;
+    if (r < n && arr[r] > arr[largest]) largest = r;
+
+    if (largest !== i) {
+        [arr[i], arr[largest]] = [arr[largest], arr[i]];
+        renderBars(arr, [i, largest]);
+        await sleep(400);
+        await heapify(arr, n, largest);
+    }
+}
+</script>
+
+</body>
+</html>
